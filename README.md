@@ -59,7 +59,7 @@ vLLM, Anthropic's compatibility endpoint): set `P2C_BASE_URL`, `P2C_MODEL`,
 python -m prompt2cad "Disc 60 mm diameter, 10 mm thick, with a centred 20 x 20 mm pocket 2 mm deep"
 python -m prompt2cad "..." --mode direct            # baseline: LLM writes CAD code directly
 python -m prompt2cad "..." --backend catia          # build in CATIA V5 (Windows + CATIA running)
-streamlit run app.py                                # demo UI with 3D preview
+.\run_app.cmd                                       # demo UI with 3D preview (http://localhost:8501)
 python -m benchmark.run                             # 40-prompt benchmark, all modes
 pytest                                              # 80 tests: gold specs validate, build, match formulas
 ```
