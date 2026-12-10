@@ -1,0 +1,6 @@
+cadquery>=2.4
+openai>=1.40
+pydantic>=2.6
+pytest>=8
+streamlit>=1.35
+plotly>=5.20

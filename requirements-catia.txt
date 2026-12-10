@@ -1,0 +1,4 @@
+# on the Windows machine with CATIA V5
+pycatia>=0.7
+pydantic>=2.6
+openai>=1.40
