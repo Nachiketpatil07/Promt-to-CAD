@@ -35,6 +35,18 @@ FEATURE_WORDS = {
     "fillet": r"\b(fillet|fillets|filleted|rounded|round(?:ed)? (?:off|corners|edges))\b",
     "chamfer": r"\b(chamfer|chamfers|chamfered|bevel|bevelled|beveled)\b",
 }
+# things the spec cannot express: the LLM is told to leave them out, the user is told why
+UNSUPPORTED = {
+    "threads": r"\b(thread|threads|threaded|tapped|tap|pitch|m\d+\b)",
+    "gear teeth": r"\b(gear|gears|teeth|tooth|spline|splines)\b",
+    "springs / helixes": r"\b(spring|springs|helix|helical|coil)\b",
+    "text / engraving": r"\b(text|engrave|engraved|engraving|lettering|logo)\b",
+    "knurling": r"\b(knurl|knurled|knurling)\b",
+    "sweeps / lofts": r"\b(sweep|swept|loft|lofted)\b",
+    "features on side faces": r"\b(side face|on the side|cross[- ]hole|radial hole|from the side)\b",
+}
+_UNSUPPORTED_RE = "|".join(f"(?:{v})" for v in UNSUPPORTED.values())
+
 BASE_WORDS = {
     "cylinder": r"\b(cylinder|cylindrical (?:part|block|base)|disc|disk|puck|flange|rod|shaft|round bar)\b",
     "box": r"\b(block|plate|bar|cube|box|brick|slab|cuboid)\b",
@@ -47,6 +59,7 @@ class Extraction:
     counts: list[int] = field(default_factory=list)
     hole_counts: list[int] = field(default_factory=list)
     features: set[str] = field(default_factory=set)
+    unsupported: list[str] = field(default_factory=list)
     base: str | None = None
     default_unit: str = "mm"
 
@@ -56,6 +69,7 @@ class Extraction:
             "counts": self.counts,
             "hole_counts": self.hole_counts,
             "features": sorted(self.features),
+            "unsupported": self.unsupported,
             "base": self.base,
             "default_unit": self.default_unit,
         }
@@ -83,6 +97,9 @@ def extract(prompt: str) -> Extraction:
                 continue
         if value == 0:
             continue
+        # "1 mm threads", "M10 thread": dimensions of features we cannot model
+        if re.match(rf"\s*(?:\w+\s+){{0,1}}(?:{_UNSUPPORTED_RE})", after, re.I):
+            continue
         scale = UNITS_MM.get(unit or out.default_unit, 1.0)
         out.dimensions_mm.append(round(abs(value) * scale, 4))
 
@@ -103,6 +120,9 @@ def extract(prompt: str) -> Extraction:
         out.hole_counts.append(a * b)
 
     low = text.lower()
+    for name, pat in UNSUPPORTED.items():
+        if re.search(pat, low):
+            out.unsupported.append(name)
     for feat, pat in FEATURE_WORDS.items():
         if re.search(pat, low):
             out.features.add(feat)

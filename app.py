@@ -86,6 +86,8 @@ if g:
     (st.success if g.ok else st.error)(
         f"{'Model generated' if g.ok else 'Failed: ' + g.error} - {g.llm_calls} LLM call(s), {g.seconds}s"
     )
+    for w in g.warnings:
+        st.warning(w)
     left, right = st.columns([3, 2])
     with left:
         if (out / "model.stl").exists():

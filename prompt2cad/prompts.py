@@ -24,6 +24,8 @@ Rules:
 - Prefer a hole "pattern" for corner holes, bolt circles / PCDs and grids, and "from_left" / "from_right" /
   "from_front" / "from_back" for distances from an edge. Do not compute those coordinates yourself.
 - Put holes that share diameter and depth into one hole feature.
+- Stacked cylinders (bolt, pin with a head, stepped shaft) are a cylinder base (the wider part, standing on
+  the XY plane) with a circular boss on top (the narrower part). Use only the feature types listed above.
 - Only include features the description asks for. Use the exact numbers given.
 - Output JSON only, no comments, no explanation."""
 
@@ -49,11 +51,16 @@ SPEC_EXAMPLES = [
 ]
 
 
-def spec_messages(prompt: str) -> list[dict]:
+def spec_messages(prompt: str, unsupported: list[str] | None = None) -> list[dict]:
     msgs = [{"role": "system", "content": SPEC_SYSTEM}]
     for q, a in SPEC_EXAMPLES:
         msgs += [{"role": "user", "content": q}, {"role": "assistant", "content": a}]
-    msgs.append({"role": "user", "content": prompt})
+    note = ""
+    if unsupported:
+        note = (f"\n\n(Note: {', '.join(unsupported)} cannot be modelled. Leave them out and model the plain "
+                "geometry. A part made of a wider cylinder and a narrower one, such as a bolt or a stepped pin, is a "
+                "cylinder base with a circular boss on top.)")
+    msgs.append({"role": "user", "content": prompt + note})
     return msgs
 
 

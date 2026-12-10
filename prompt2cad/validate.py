@@ -58,8 +58,36 @@ def parse_spec(data: dict | str) -> PartSpec:
         problems = []
         for err in e.errors():
             loc = ".".join(str(p) for p in err["loc"])
-            problems.append(f"{loc}: {err['msg']}")
+            msg = f"{loc}: {err['msg']}"
+            if err["type"] == "union_tag_invalid":
+                msg += ". " + _tag_hint(str(err.get("ctx", {}).get("tag", "")), loc)
+            problems.append(msg)
         raise SpecParseError(problems) from e
+
+
+# what an LLM typically calls a feature -> how to express it in this schema
+_TAG_HINTS = {
+    ("cylinder", "shaft", "rod", "pin", "stud", "post", "head", "pad", "extrude", "extrusion", "protrusion"):
+        'A solid added on top of the base is {"type": "boss", "shape": "circle", "diameter": d, "height": h, "x": 0, "y": 0} '
+        '(or "shape": "rect" with length/width).',
+    ("bore", "drill", "counterbore", "thread", "tapped_hole"):
+        'A hole is {"type": "hole", "diameter": d, "depth": null or number, "positions": [[x, y]]}. Threads cannot be modelled: use the plain diameter.',
+    ("cut", "slot", "recess", "groove", "cutout"):
+        'Material removed from the top face is {"type": "pocket", "shape": "rect" or "circle", ..., "depth": number or null}.',
+    ("round", "rounding", "radius"): 'Use {"type": "fillet", "radius": r, "edges": "vertical" | "top" | "all"}.',
+    ("bevel",): 'Use {"type": "chamfer", "distance": c, "edges": "vertical" | "top" | "all"}.',
+}
+
+
+def _tag_hint(tag: str, loc: str) -> str:
+    t = tag.lower()
+    if loc.startswith("base"):
+        return 'The base must be {"type": "box", ...} or {"type": "cylinder", "diameter": d, "height": h}.'
+    for names, hint in _TAG_HINTS.items():
+        if t in names or any(n in t for n in names):
+            return hint
+    return ("Allowed feature types are hole, pocket, boss, fillet and chamfer. If the request needs something else, "
+            "leave it out and model the rest.")
 
 
 def _base_dims(spec: PartSpec) -> str:
@@ -105,6 +133,25 @@ def validate_spec(spec: PartSpec) -> list[str]:
     for i, b in enumerate(spec.bosses):
         if not profile_inside_base(b, base):
             errs.append(f"boss #{i+1} at ({b.x}, {b.y}) does not fit on the top face of the {_base_dims(spec)}")
+            b_w = b.diameter if b.shape == "circle" else max(b.length, b.width)
+            base_w = base.diameter if base.type == "cylinder" else max(base.length, base.width)
+            if b_w > base_w:
+                errs.append(
+                    "The boss is wider than the base. The wider part must be the base: model the part upside down "
+                    "(e.g. for a bolt, the head is the cylinder base and the shaft is a narrower circular boss on top)."
+                )
+        same = (
+            b.shape == "circle" and base.type == "cylinder" and abs(b.diameter - base.diameter) < 1e-6
+        ) or (
+            b.shape == "rect" and base.type == "box"
+            and abs(b.length - base.length) < 1e-6 and abs(b.width - base.width) < 1e-6
+        )
+        if same:
+            errs.append(
+                f"boss #{i+1} has exactly the same outline as the base, so it only makes the base taller. "
+                "For a stepped part (e.g. bolt head + shaft) the base is the wider part and the boss must be "
+                "narrower; otherwise drop the boss and increase the base height."
+            )
         for j, other in enumerate(spec.bosses[:i]):
             if not profiles_disjoint(b, other):
                 errs.append(f"boss #{i+1} overlaps boss #{j+1}")

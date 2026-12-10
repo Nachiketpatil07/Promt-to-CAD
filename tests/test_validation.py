@@ -68,3 +68,23 @@ def test_cross_check_flags_missing_dimension_and_feature():
     issues = cross_check(extract("Block 100 x 60 x 20 mm with a 12 mm hole"), s)
     assert any("12 mm" in i for i in issues)
     assert any("hole" in i for i in issues)
+
+
+def test_unsupported_features_detected_and_not_counted_as_dimensions():
+    e = extract("bolt with 10 mm head, 5 mm high, shaft 50 mm long with 1 mm threads")
+    assert e.unsupported == ["threads"]
+    assert 1.0 not in e.dimensions_mm and {10.0, 5.0, 50.0} <= set(e.dimensions_mm)
+
+
+def test_unknown_feature_type_gets_a_hint():
+    with pytest.raises(SpecParseError) as e:
+        parse_spec({"base": BOX, "features": [{"type": "cylinder", "diameter": 10, "height": 5}]})
+    assert '"type": "boss"' in str(e.value)
+
+
+def test_boss_same_as_base_and_wider_than_base():
+    cyl = {"type": "cylinder", "diameter": 10, "height": 5}
+    same = validate_spec(spec({"type": "boss", "shape": "circle", "diameter": 10, "height": 50}, base=cyl))
+    assert any("same outline" in e for e in same)
+    wider = validate_spec(spec({"type": "boss", "shape": "circle", "diameter": 16, "height": 6}, base=cyl))
+    assert any("upside down" in e for e in wider)

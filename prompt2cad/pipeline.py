@@ -37,6 +37,7 @@ class Generation:
     catia_code: str = ""
     measurements: dict = field(default_factory=dict)
     checks: list[dict] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)  # shown to the user
     extraction: dict = field(default_factory=dict)
     trace: list[dict] = field(default_factory=list)  # one entry per attempt/stage
     llm_calls: int = 0
@@ -109,7 +110,12 @@ class Pipeline:
     def _spec(self, g: Generation, full: bool, out_dir):
         ext = extract(g.prompt)
         g.extraction = ext.as_dict()
-        msgs = P.spec_messages(g.prompt)
+        if ext.unsupported:
+            g.warnings.append(
+                f"Not supported, built without them: {', '.join(ext.unsupported)}. "
+                "The rest of the part is modelled with plain geometry."
+            )
+        msgs = P.spec_messages(g.prompt, ext.unsupported)
         attempts = self.max_attempts if full else 1
         cross_checked = False
 
