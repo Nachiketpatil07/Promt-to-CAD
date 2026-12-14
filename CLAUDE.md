@@ -41,6 +41,6 @@ README.md explains the architecture; docs/INTERVIEW_NOTES.md has the pitch; benc
 
 ## Notes
 
-- Paths in `.claude/launch.json` point at the laptop venv (C:/Users/patil/venvs/prompt2cad); ignore here.
+- Paths in `.Launch/launch.json` point at the laptop venv (C:/Users/patil/venvs/prompt2cad); ignore here.
 - Git: nothing committed yet; ask the user for git name/email before committing.
 - Keep the user's CV claims matched to measured numbers; do not claim CATIA works until the lab run passes.
